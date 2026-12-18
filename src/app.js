@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { env } from './config/env.js';
+import { connectToMongoDB } from './config/db.js';
 import usersRoutes from './modules/users/users.routes.js';
 import donationRequestsRoutes from './modules/donation-requests/donation-requests.routes.js';
 import fundingRoutes from './modules/funding/funding.routes.js';
@@ -30,6 +31,16 @@ export function createApp() {
 
   app.use(express.json({ limit: '5mb' }));
   app.use(express.urlencoded({ extended: true }));
+
+  // Ensure MongoDB connection is ready on serverless cold starts (e.g. Vercel)
+  app.use(async (_req, _res, next) => {
+    try {
+      await connectToMongoDB();
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
 
   app.get('/', (_req, res) => {
     res.json({
