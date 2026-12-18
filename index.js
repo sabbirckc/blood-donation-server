@@ -1,28 +1,18 @@
-import express from 'express'
-import { MongoClient } from 'mongodb';
-import 'dotenv/config'
-const app = express()
-const PORT = 8000
+import { env } from './src/config/env.js';
+import { connectToMongoDB } from './src/config/db.js';
+import { createApp } from './src/app.js';
 
-
-
-const client = new MongoClient(process.env.MONGODB_URI);
-
-export async function connectToMongoDB() {
+async function bootstrap() {
   try {
-    await client.connect();
-    console.log("You successfully connected to MongoDB!");
-    return client;
-  } catch (err) {
-    console.dir(err);
+    await connectToMongoDB();
+  } catch (error) {
+    console.error('[Server] Starting despite initial MongoDB connection warning:', error.message);
   }
+
+  const app = createApp();
+  app.listen(env.PORT, () => {
+    console.log(`[Server] Blood Donation API running on port ${env.PORT}`);
+  });
 }
-connectToMongoDB()
 
-app.get('/', (req, res) =>{
-    res.send({message: 'Server is running fine!'})
-})
-
-app.listen(PORT, () =>{
-    console.log(`Server is running at ${PORT}`)
-})
+bootstrap();
