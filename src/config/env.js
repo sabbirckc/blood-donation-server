@@ -8,26 +8,19 @@ const parseOrigins = () => {
     .filter(Boolean);
 };
 
+const clientUrls = parseOrigins();
+
 export const env = {
   PORT: Number(process.env.PORT) || 8000,
   NODE_ENV: process.env.NODE_ENV || 'development',
   MONGODB_URI: process.env.MONGODB_URI || '',
   DB_NAME: process.env.DB_NAME || 'blood_donation_db',
-  CLIENT_URLS: parseOrigins(),
-  SERVER_URL: (
-    process.env.BETTER_AUTH_URL ||
-    process.env.SERVER_URL ||
-    `http://localhost:${process.env.PORT || 8000}`
-  ).replace(/\/$/, ''),
-  BETTER_AUTH_SECRET:
-    process.env.BETTER_AUTH_SECRET ||
-    process.env.JWT_SECRET ||
-    'blood-donation-dev-better-auth-secret-change-in-prod-32chars',
-  JWT_SECRET:
-    process.env.JWT_SECRET ||
-    process.env.BETTER_AUTH_SECRET ||
-    'blood-donation-dev-jwt-secret-change-in-prod',
-  JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
+  CLIENT_URLS: clientUrls,
+  CLIENT_URL: clientUrls[0] || 'http://localhost:3000',
+  JWKS_URL: (
+    process.env.JWKS_URL ||
+    `${clientUrls[0] || 'http://localhost:3000'}/api/auth/jwks`
+  ).trim(),
   STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY || '',
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
   GEMINI_AI_MODEL: process.env.GEMINI_AI_MODEL || 'gemini-2.5-flash',

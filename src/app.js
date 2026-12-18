@@ -1,9 +1,6 @@
 import express from 'express';
 import cors from 'cors';
-import { toNodeHandler } from 'better-auth/node';
 import { env } from './config/env.js';
-import { getAuth } from './config/auth.js';
-import authRoutes from './modules/auth/auth.routes.js';
 import usersRoutes from './modules/users/users.routes.js';
 import donationRequestsRoutes from './modules/donation-requests/donation-requests.routes.js';
 import fundingRoutes from './modules/funding/funding.routes.js';
@@ -31,10 +28,6 @@ export function createApp() {
     })
   );
 
-  // BetterAuth must be mounted before express.json() so it can parse raw request bodies
-  const auth = getAuth();
-  app.all('/api/auth/{*splat}', toNodeHandler(auth));
-
   app.use(express.json({ limit: '5mb' }));
   app.use(express.urlencoded({ extended: true }));
 
@@ -49,11 +42,11 @@ export function createApp() {
     res.json({
       status: 'ok',
       message: 'Server is running fine!',
+      jwksUrl: env.JWKS_URL,
       timestamp: new Date().toISOString(),
     });
   });
 
-  app.use('/api/jwt', authRoutes);
   app.use('/api/users', usersRoutes);
   app.use('/api/donation-requests', donationRequestsRoutes);
   app.use('/api/funding', fundingRoutes);

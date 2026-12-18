@@ -1,18 +1,9 @@
-import jwt from 'jsonwebtoken';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { ObjectId } from 'mongodb';
-import { fromNodeHeaders } from 'better-auth/node';
 import { env } from '../config/env.js';
-import { getAuth } from '../config/auth.js';
 import { getCollections } from '../config/db.js';
 
-export function signJwtToken(user) {
-  const payload = {
-    userId: String(user._id || user.id),
-    email: user.email,
-    role: user.role || 'donor',
-  };
-  return jwt.sign(payload, env.JWT_SECRET, { expiresIn: env.JWT_EXPIRES_IN });
-}
+const JWKS = createRemoteJWKSet(new URL(env.JWKS_URL));
 
 export function sanitizeUser(doc) {
   if (!doc) return null;
@@ -30,67 +21,73 @@ export function sanitizeUser(doc) {
   };
 }
 
-export async function findUserByIdentifier({ userId, email }) {
-  const { users } = getCollections();
-
-  if (email) {
-    const byEmail = await users.findOne({ email });
-    if (byEmail) return byEmail;
-  }
-
-  if (userId) {
-    const queries = [{ id: userId }];
-    if (ObjectId.isValid(userId)) {
-      queries.push({ _id: new ObjectId(userId) });
-    }
-    const byId = await users.findOne({ $or: queries });
-    if (byId) return byId;
-  }
-
-  return null;
-}
-
 export async function verifyToken(req, res, next) {
+  let token = req.headers.authorization;
+
+  if (token?.startsWith('Bearer ')) {
+    token = token.slice(7).trim();
+  } else {
+    token = null;
+  }
+
+  if (!token) {
+    return res.status(401).json({ message: 'Unauthorized: missing Bearer token' });
+  }
+
   try {
-    let identifier = null;
+    const { payload } = await jwtVerify(token, JWKS);
 
-    const authHeader = req.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer ')) {
-      const token = authHeader.slice(7).trim();
-      if (token) {
-        try {
-          const decoded = jwt.verify(token, env.JWT_SECRET);
-          identifier = { userId: decoded.userId, email: decoded.email };
-        } catch {
-          return res.status(401).json({ message: 'Invalid or expired JWT token' });
-        }
+    const email = typeof payload.email === 'string' ? payload.email : null;
+    const sub = typeof payload.sub === 'string' ? payload.sub : null;
+
+    if (!email && !sub) {
+      return res.status(401).json({ message: 'Invalid token payload' });
+    }
+
+    const { users } = getCollections();
+    let userDoc = null;
+
+    if (email) {
+      userDoc = await users.findOne({ email });
+    }
+    if (!userDoc && sub) {
+      const queries = [{ id: sub }];
+      if (ObjectId.isValid(sub)) {
+        queries.push({ _id: new ObjectId(sub) });
       }
+      userDoc = await users.findOne({ $or: queries });
     }
 
-    if (!identifier) {
-      const auth = getAuth();
-      const session = await auth.api.getSession({
-        headers: fromNodeHeaders(req.headers),
-      });
-      if (session?.user) {
-        identifier = { userId: session.user.id, email: session.user.email };
-      }
+    // Sync/Create user record in database if not found yet
+    if (!userDoc && email) {
+      const now = new Date();
+      const newDoc = {
+        email,
+        name: typeof payload.name === 'string' ? payload.name : '',
+        image: typeof payload.image === 'string' ? payload.image : '',
+        role: typeof payload.role === 'string' ? payload.role : 'donor',
+        status: typeof payload.status === 'string' ? payload.status : 'active',
+        bloodGroup: typeof payload.bloodGroup === 'string' ? payload.bloodGroup : '',
+        district: typeof payload.district === 'string' ? payload.district : '',
+        upazila: typeof payload.upazila === 'string' ? payload.upazila : '',
+        createdAt: now,
+        updatedAt: now,
+      };
+      const result = await users.insertOne(newDoc);
+      userDoc = await users.findOne({ _id: result.insertedId });
     }
 
-    if (!identifier) {
-      return res.status(401).json({ message: 'Unauthorized: authentication required' });
-    }
-
-    const userDoc = await findUserByIdentifier(identifier);
     if (!userDoc) {
-      return res.status(401).json({ message: 'Unauthorized: user account not found' });
+      return res.status(401).json({ message: 'Unauthorized: user not found' });
     }
 
     req.user = sanitizeUser(userDoc);
     req.userDoc = userDoc;
     next();
   } catch (error) {
-    next(error);
+    return res.status(401).json({
+      message: 'Invalid or expired token',
+    });
   }
 }
 
@@ -107,6 +104,10 @@ export function requireRole(...allowedRoles) {
     next();
   };
 }
+
+export const verifyAdmin = requireRole('admin');
+export const verifyVolunteer = requireRole('volunteer');
+export const verifyDonor = requireRole('donor');
 
 export function requireActiveUser(req, res, next) {
   if (!req.user) {
