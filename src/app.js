@@ -4,6 +4,12 @@ import { toNodeHandler } from 'better-auth/node';
 import { env } from './config/env.js';
 import { getAuth } from './config/auth.js';
 import authRoutes from './modules/auth/auth.routes.js';
+import usersRoutes from './modules/users/users.routes.js';
+import donationRequestsRoutes from './modules/donation-requests/donation-requests.routes.js';
+import fundingRoutes from './modules/funding/funding.routes.js';
+import statsRoutes from './modules/stats/stats.routes.js';
+import chatbotRoutes from './modules/chatbot/chatbot.routes.js';
+import contactRoutes from './modules/contact/contact.routes.js';
 import { errorHandler, notFoundHandler } from './middlewares/error.middleware.js';
 
 export function createApp() {
@@ -48,6 +54,12 @@ export function createApp() {
   });
 
   app.use('/api/jwt', authRoutes);
+  app.use('/api/users', usersRoutes);
+  app.use('/api/donation-requests', donationRequestsRoutes);
+  app.use('/api/funding', fundingRoutes);
+  app.use('/api/stats', statsRoutes);
+  app.use('/api/chatbot', chatbotRoutes);
+  app.use('/api/contact', contactRoutes);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
