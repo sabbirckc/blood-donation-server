@@ -6,9 +6,21 @@ const MEDICAL_DISCLAIMER =
 const SYSTEM_PROMPT = `You are a blood donation knowledge assistant covering donor eligibility, preparation, the donation process, post-donation aftercare, blood type compatibility, and donation intervals.
 Rules:
 - Start immediately with the direct answer.
-- NEVER include greetings, self-introductions (e.g., "Hello!", "I am CrimsonPulse Assistant", "I'm glad..."), or filler opening sentences.
-- Keep responses concise, plain, and easy to scan with short bullet points.
-- End with one short sentence reminding the user to consult a healthcare professional for personal medical advice.`;
+- NEVER include greetings, self-introductions, or filler opening sentences.
+- Output PLAIN TEXT ONLY: NEVER use Markdown syntax such as **, *, ***, ---, or # headings. Use simple "• " bullets on new lines.
+- Keep answers concise (4-6 short bullets max).
+- End with one short plain sentence reminding the user to consult a healthcare professional for personal medical advice.`;
+
+function cleanPlainText(text) {
+  return text
+    .replace(/^\s*([-*_]){3,}\s*$/gm, '')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^\s*[-*]\s+/gm, '• ')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/\*(.*?)\*/g, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
 
 function getFallbackResponse(question) {
   const q = question.toLowerCase();
@@ -172,8 +184,11 @@ export async function askBloodChatbot(req, res, next) {
 
     if (!reply) {
       reply = getFallbackResponse(message);
-    } else if (!reply.toLowerCase().includes('healthcare professional')) {
-      reply = `${reply}\n\n${MEDICAL_DISCLAIMER}`;
+    } else {
+      reply = cleanPlainText(reply);
+      if (!reply.toLowerCase().includes('healthcare professional')) {
+        reply = `${reply}\n\n${MEDICAL_DISCLAIMER}`;
+      }
     }
 
     res.json({ reply, provider });
