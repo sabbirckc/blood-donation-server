@@ -14,7 +14,11 @@ export const env = {
   MONGODB_URI: process.env.MONGODB_URI || '',
   DB_NAME: process.env.DB_NAME || 'blood_donation_db',
   CLIENT_URLS: parseOrigins(),
-  SERVER_URL: (process.env.SERVER_URL || `http://localhost:${process.env.PORT || 8000}`).replace(/\/$/, ''),
+  SERVER_URL: (
+    process.env.BETTER_AUTH_URL ||
+    process.env.SERVER_URL ||
+    `http://localhost:${process.env.PORT || 8000}`
+  ).replace(/\/$/, ''),
   BETTER_AUTH_SECRET:
     process.env.BETTER_AUTH_SECRET ||
     process.env.JWT_SECRET ||
@@ -26,5 +30,6 @@ export const env = {
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
   STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY || '',
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
+  GEMINI_AI_MODEL: process.env.GEMINI_AI_MODEL || 'gemini-2.5-flash',
   OPENAI_API_KEY: process.env.OPENAI_API_KEY || '',
 };
