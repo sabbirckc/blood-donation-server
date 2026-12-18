@@ -3,9 +3,12 @@ import { env } from '../../config/env.js';
 const MEDICAL_DISCLAIMER =
   'Note: This information is for general educational purposes only. Please consult a qualified healthcare professional or blood bank physician for personal medical advice.';
 
-const SYSTEM_PROMPT = `You are CrimsonPulse Assistant, a helpful, empathetic, and medically responsible AI assistant specializing ONLY in blood donation knowledge: donor eligibility, preparation before donating, the step-by-step donation process, post-donation aftercare, blood type compatibility, and donation frequency.
-Keep answers clear, concise, easy to understand, and well-structured.
-Always remind the user to consult a qualified healthcare professional for personal medical advice.`;
+const SYSTEM_PROMPT = `You are a blood donation knowledge assistant covering donor eligibility, preparation, the donation process, post-donation aftercare, blood type compatibility, and donation intervals.
+Rules:
+- Start immediately with the direct answer.
+- NEVER include greetings, self-introductions (e.g., "Hello!", "I am CrimsonPulse Assistant", "I'm glad..."), or filler opening sentences.
+- Keep responses concise, plain, and easy to scan with short bullet points.
+- End with one short sentence reminding the user to consult a healthcare professional for personal medical advice.`;
 
 function getFallbackResponse(question) {
   const q = question.toLowerCase();
