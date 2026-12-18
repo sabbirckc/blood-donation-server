@@ -6,21 +6,9 @@ const MEDICAL_DISCLAIMER =
 const SYSTEM_PROMPT = `You are a blood donation knowledge assistant covering donor eligibility, preparation, the donation process, post-donation aftercare, blood type compatibility, and donation intervals.
 Rules:
 - Start immediately with the direct answer.
-- NEVER include greetings, self-introductions, or filler opening sentences.
-- Output PLAIN TEXT ONLY: NEVER use Markdown syntax such as **, *, ***, ---, or # headings. Use simple "• " bullets on new lines.
-- Keep answers concise (4-6 short bullets max).
-- End with one short plain sentence reminding the user to consult a healthcare professional for personal medical advice.`;
-
-function cleanPlainText(text) {
-  return text
-    .replace(/^\s*([-*_]){3,}\s*$/gm, '')
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/^\s*[-*]\s+/gm, '• ')
-    .replace(/\*\*(.*?)\*\*/g, '$1')
-    .replace(/\*(.*?)\*/g, '$1')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
+- NEVER include greetings, self-introductions (e.g., "Hello!", "I am CrimsonPulse Assistant", "I'm glad..."), or filler opening sentences.
+- Keep responses concise, plain, and easy to scan with short bullet points.
+- End with one short sentence reminding the user to consult a healthcare professional for personal medical advice.`;
 
 function getFallbackResponse(question) {
   const q = question.toLowerCase();
@@ -105,19 +93,36 @@ function getFallbackResponse(question) {
   );
 }
 
+const REPLY_CACHE = new Map();
+const MAX_CACHE_SIZE = 100;
+
 async function queryGemini(message) {
   const model = encodeURIComponent(env.GEMINI_AI_MODEL || 'gemini-2.5-flash');
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
+
+  const generationConfig = {
+    maxOutputTokens: 280,
+    temperature: 0.3,
+  };
+  if (model.includes('2.5')) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    signal: AbortSignal.timeout(6000),
     body: JSON.stringify({
+      systemInstruction: {
+        parts: [{ text: SYSTEM_PROMPT }],
+      },
       contents: [
         {
           role: 'user',
-          parts: [{ text: `${SYSTEM_PROMPT}\n\nUser question: ${message}` }],
+          parts: [{ text: message }],
         },
       ],
+      generationConfig,
     }),
   });
 
@@ -137,13 +142,15 @@ async function queryOpenAI(message) {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${env.OPENAI_API_KEY}`,
     },
+    signal: AbortSignal.timeout(6000),
     body: JSON.stringify({
       model: 'gpt-4o-mini',
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
         { role: 'user', content: message },
       ],
-      max_tokens: 400,
+      max_tokens: 260,
+      temperature: 0.3,
     }),
   });
 
@@ -161,6 +168,11 @@ export async function askBloodChatbot(req, res, next) {
     const message = String(req.body?.message || '').trim();
     if (!message) {
       return res.status(400).json({ message: 'Please enter a question' });
+    }
+
+    const cacheKey = message.toLowerCase();
+    if (REPLY_CACHE.has(cacheKey)) {
+      return res.json({ reply: REPLY_CACHE.get(cacheKey), provider: 'cache' });
     }
 
     let reply = null;
@@ -184,12 +196,15 @@ export async function askBloodChatbot(req, res, next) {
 
     if (!reply) {
       reply = getFallbackResponse(message);
-    } else {
-      reply = cleanPlainText(reply);
-      if (!reply.toLowerCase().includes('healthcare professional')) {
-        reply = `${reply}\n\n${MEDICAL_DISCLAIMER}`;
-      }
+    } else if (!reply.toLowerCase().includes('healthcare professional')) {
+      reply = `${reply}\n\n${MEDICAL_DISCLAIMER}`;
     }
+
+    if (REPLY_CACHE.size >= MAX_CACHE_SIZE) {
+      const oldestKey = REPLY_CACHE.keys().next().value;
+      REPLY_CACHE.delete(oldestKey);
+    }
+    REPLY_CACHE.set(cacheKey, reply);
 
     res.json({ reply, provider });
   } catch (error) {
