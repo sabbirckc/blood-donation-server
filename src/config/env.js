@@ -17,10 +17,6 @@ export const env = {
   DB_NAME: process.env.DB_NAME || 'blood_donation_db',
   CLIENT_URLS: clientUrls,
   CLIENT_URL: clientUrls[0] || 'http://localhost:3000',
-  JWKS_URL: (
-    process.env.JWKS_URL ||
-    `${clientUrls[0] || 'http://localhost:3000'}/api/auth/jwks`
-  ).trim(),
   STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY || '',
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
   GEMINI_AI_MODEL: process.env.GEMINI_AI_MODEL || 'gemini-2.5-flash',

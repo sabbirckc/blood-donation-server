@@ -12,8 +12,8 @@ export function getAuth() {
 
   authInstance = betterAuth({
     database: mongodbAdapter(db, { client: mongoClient }),
-    secret: env.BETTER_AUTH_SECRET,
-    baseURL: env.SERVER_URL,
+    secret: process.env.BETTER_AUTH_SECRET || 'blood-donation-seed-secret-32-chars',
+    baseURL: env.CLIENT_URL,
     trustedOrigins: env.CLIENT_URLS,
     emailAndPassword: {
       enabled: true,

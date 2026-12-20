@@ -53,7 +53,8 @@ export function createApp() {
     res.json({
       status: 'ok',
       message: 'Server is running fine!',
-      jwksUrl: env.JWKS_URL,
+      clientUrl: env.CLIENT_URL,
+      jwksUrl: `${env.CLIENT_URL}/api/auth/jwks`,
       timestamp: new Date().toISOString(),
     });
   });

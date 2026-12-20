@@ -3,7 +3,7 @@ import { ObjectId } from 'mongodb';
 import { env } from '../config/env.js';
 import { getCollections } from '../config/db.js';
 
-const JWKS = createRemoteJWKSet(new URL(env.JWKS_URL));
+const JWKS = createRemoteJWKSet(new URL(`${env.CLIENT_URL}/api/auth/jwks`));
 
 export function sanitizeUser(doc) {
   if (!doc) return null;
