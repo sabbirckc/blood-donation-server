@@ -1,16 +1,4 @@
-import Stripe from 'stripe';
-import { env } from '../../config/env.js';
 import { getCollections } from '../../config/db.js';
-
-let stripeInstance = null;
-
-function getStripe() {
-  if (!env.STRIPE_SECRET_KEY) return null;
-  if (!stripeInstance) {
-    stripeInstance = new Stripe(env.STRIPE_SECRET_KEY);
-  }
-  return stripeInstance;
-}
 
 function serializeFund(doc) {
   return {
@@ -47,39 +35,6 @@ export async function getAllFunds(req, res, next) {
         total,
         totalPages: Math.max(1, Math.ceil(total / limit)),
       },
-    });
-  } catch (error) {
-    next(error);
-  }
-}
-
-export async function createPaymentIntent(req, res, next) {
-  try {
-    const amount = Number(req.body.amount);
-    if (!Number.isFinite(amount) || amount < 1) {
-      return res.status(400).json({ message: 'Please enter a valid funding amount ($1 minimum)' });
-    }
-
-    const stripe = getStripe();
-    if (!stripe) {
-      return res.status(503).json({
-        message: 'Stripe is not configured on the backend server (missing STRIPE_SECRET_KEY)',
-      });
-    }
-
-    const paymentIntent = await stripe.paymentIntents.create({
-      amount: Math.round(amount * 100),
-      currency: 'usd',
-      automatic_payment_methods: { enabled: true },
-      metadata: {
-        donorEmail: req.user.email,
-        donorName: req.user.name,
-      },
-    });
-
-    res.json({
-      clientSecret: paymentIntent.client_secret,
-      paymentIntentId: paymentIntent.id,
     });
   } catch (error) {
     next(error);
